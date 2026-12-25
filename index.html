@@ -1,0 +1,194 @@
+<!DOCTYPE html><html lang=ar dir=rtl><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name=theme-color content="#f7f4ec">
+<title>المصحف الشريف</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#f7f4ec;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#2a2620}
+body.night{background:#0e0e10;color:#e8e4dc}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#pg{display:block;max-width:100%;max-height:100%;background:#fff;will-change:transform}
+body.night #pg{filter:invert(.92) hue-rotate(180deg) brightness(.92)}
+#zoomwrap{position:fixed;inset:0;overflow-x:auto;overflow-y:hidden;display:none;-webkit-overflow-scrolling:touch}
+#zoomwrap.on{display:block}
+#zoomwrap img{height:100vh;width:auto;display:block}
+.zone{position:fixed;top:0;bottom:0;z-index:3}
+#zr{right:0;width:26%}#zl{left:0;width:26%}#zc{left:26%;right:26%}
+.bar{position:fixed;left:0;right:0;z-index:8;background:rgba(250,248,243,.94);backdrop-filter:blur(14px);border-color:rgba(0,0,0,.08);transition:transform .22s ease,opacity .22s;padding:8px 12px}
+body.night .bar{background:rgba(22,22,26,.94);border-color:rgba(255,255,255,.08)}
+#top{top:0;border-bottom:1px solid rgba(0,0,0,.07);padding-top:calc(8px + env(safe-area-inset-top))}
+#bot{bottom:0;border-top:1px solid rgba(0,0,0,.07);padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.hide{opacity:0;pointer-events:none}
+#top.hide{transform:translateY(-102%)}#bot.hide{transform:translateY(102%)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.meta{font-size:13px;color:#6b6459;text-align:center;flex:1;line-height:1.5}
+body.night .meta{color:#9a948a}
+.meta b{color:#2a2620;font-weight:600;font-size:14px}
+body.night .meta b{color:#e8e4dc}
+.btn{background:#fff;border:1px solid rgba(0,0,0,.1);border-radius:12px;padding:9px 12px;font-size:14px;color:#2a2620;font-family:inherit;cursor:pointer;min-width:44px}
+body.night .btn{background:#1c1c21;border-color:rgba(255,255,255,.12);color:#e8e4dc}
+.btn.on{background:#1f5f78;color:#fff;border-color:#1f5f78}
+#tools{display:flex;gap:8px;justify-content:center;margin-top:8px;flex-wrap:wrap}
+#modes{display:flex;gap:8px;justify-content:center}
+#sheet{position:fixed;inset:0;z-index:20;background:rgba(20,18,14,.42);display:none}
+#sheet.on{display:block}
+#panel{position:absolute;left:0;right:0;bottom:0;top:8%;background:#fbf9f4;border-radius:20px 20px 0 0;display:flex;flex-direction:column;overflow:hidden}
+body.night #panel{background:#14141a}
+#tabs{display:flex;gap:6px;padding:12px 12px 8px}
+.tab{flex:1;text-align:center;padding:10px;border-radius:12px;background:#eee9df;font-size:14px;cursor:pointer}
+body.night .tab{background:#20202a}
+.tab.on{background:#1f5f78;color:#fff}
+#list{overflow-y:auto;flex:1;padding:0 12px 24px}
+.it{display:flex;justify-content:space-between;align-items:center;padding:13px 10px;border-bottom:1px solid rgba(0,0,0,.06);font-size:15px;cursor:pointer}
+body.night .it{border-color:rgba(255,255,255,.07)}
+.it span.p{font-size:12px;color:#8a8378}
+#jump{display:none;padding:16px 12px;gap:10px;align-items:center}
+#jump.on{display:flex}
+#jump input{flex:1;padding:12px;border-radius:12px;border:1px solid rgba(0,0,0,.15);font-size:16px;font-family:inherit;background:#fff}
+body.night #jump input{background:#20202a;color:#e8e4dc;border-color:rgba(255,255,255,.15)}
+.shot *{transition:none!important;animation:none!important}
+#toast{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);background:rgba(30,28,24,.9);color:#fff;padding:9px 16px;border-radius:20px;font-size:13px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+</style><link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head><body>
+<div id=stage><img id=pg alt=""></div>
+<div id=zoomwrap><img id=zoomimg alt=""></div>
+<div class=zone id=zr></div><div class=zone id=zc></div><div class=zone id=zl></div>
+
+<div class="bar" id=top>
+  <div class=row>
+    <button class="btn" id=bmenu>فهرس</button>
+    <div class=meta><b id=msura>—</b> · <span id=mjuz>—</span> · <span id=mpage>—</span></div>
+    <button class="btn" id=bbm>☆</button>
+  </div>
+  <div id=tools>
+    <button class="btn" id=bjump>انتقال لصفحة</button>
+    <button class="btn" id=bnight>ليلي</button>
+    <button class="btn" id=boff>تحميل المصحف أوفلاين</button>
+  </div>
+</div>
+<div class="bar" id=bot>
+  <div id=modes>
+    <button class="btn on" data-mode=page>صفحة كاملة</button>
+    <button class="btn" data-mode=zoom>تكبير</button>
+  </div>
+</div>
+
+<div id=sheet><div id=panel>
+  <div id=tabs>
+    <div class="tab on" data-t=sura>السور</div>
+    <div class="tab" data-t=juz>الأجزاء</div>
+    <div class="tab" data-t=bm>علاماتي</div>
+  </div>
+  <div id=jump><input id=pinp type=number min=1 max=604 placeholder="رقم الصفحة"><button class="btn" id=pinpgo>انتقال</button></div>
+  <div id=list></div>
+</div></div>
+<div id=toast></div>
+<script>
+const IDX={"surahs": [{"n": 1, "name": "الفاتحة", "page": 1}, {"n": 2, "name": "البقرة", "page": 2}, {"n": 3, "name": "آل عمران", "page": 50}, {"n": 4, "name": "النساء", "page": 76}, {"n": 5, "name": "المائدة", "page": 106}, {"n": 6, "name": "الأنعام", "page": 128}, {"n": 7, "name": "الأعراف", "page": 151}, {"n": 8, "name": "الأنفال", "page": 177}, {"n": 9, "name": "التوبة", "page": 187}, {"n": 10, "name": "يونس", "page": 207}, {"n": 11, "name": "هود", "page": 221}, {"n": 12, "name": "يوسف", "page": 235}, {"n": 13, "name": "الرعد", "page": 249}, {"n": 14, "name": "ابراهيم", "page": 255}, {"n": 15, "name": "الحجر", "page": 262}, {"n": 16, "name": "النحل", "page": 267}, {"n": 17, "name": "الإسراء", "page": 282}, {"n": 18, "name": "الكهف", "page": 293}, {"n": 19, "name": "مريم", "page": 305}, {"n": 20, "name": "طه", "page": 312}, {"n": 21, "name": "الأنبياء", "page": 322}, {"n": 22, "name": "الحج", "page": 331}, {"n": 23, "name": "المؤمنون", "page": 341}, {"n": 24, "name": "النور", "page": 349}, {"n": 25, "name": "الفرقان", "page": 359}, {"n": 26, "name": "الشعراء", "page": 366}, {"n": 27, "name": "النمل", "page": 376}, {"n": 28, "name": "القصص", "page": 385}, {"n": 29, "name": "العنكبوت", "page": 396}, {"n": 30, "name": "الروم", "page": 404}, {"n": 31, "name": "لقمان", "page": 411}, {"n": 32, "name": "السجدة", "page": 414}, {"n": 33, "name": "الأحزاب", "page": 417}, {"n": 34, "name": "سبإ", "page": 428}, {"n": 35, "name": "فاطر", "page": 434}, {"n": 36, "name": "يس", "page": 440}, {"n": 37, "name": "الصافات", "page": 445}, {"n": 38, "name": "ص", "page": 452}, {"n": 39, "name": "الزمر", "page": 458}, {"n": 40, "name": "غافر", "page": 467}, {"n": 41, "name": "فصلت", "page": 477}, {"n": 42, "name": "الشورى", "page": 483}, {"n": 43, "name": "الزخرف", "page": 489}, {"n": 44, "name": "الدخان", "page": 496}, {"n": 45, "name": "الجاثية", "page": 498}, {"n": 46, "name": "الأحقاف", "page": 502}, {"n": 47, "name": "محمد", "page": 506}, {"n": 48, "name": "الفتح", "page": 511}, {"n": 49, "name": "الحجرات", "page": 515}, {"n": 50, "name": "ق", "page": 518}, {"n": 51, "name": "الذاريات", "page": 520}, {"n": 52, "name": "الطور", "page": 523}, {"n": 53, "name": "النجم", "page": 525}, {"n": 54, "name": "القمر", "page": 528}, {"n": 55, "name": "الرحمن", "page": 531}, {"n": 56, "name": "الواقعة", "page": 534}, {"n": 57, "name": "الحديد", "page": 537}, {"n": 58, "name": "المجادلة", "page": 542}, {"n": 59, "name": "الحشر", "page": 545}, {"n": 60, "name": "الممتحنة", "page": 548}, {"n": 61, "name": "الصف", "page": 551}, {"n": 62, "name": "الجمعة", "page": 553}, {"n": 63, "name": "المنافقون", "page": 554}, {"n": 64, "name": "التغابن", "page": 555}, {"n": 65, "name": "الطلاق", "page": 557}, {"n": 66, "name": "التحريم", "page": 560}, {"n": 67, "name": "الملك", "page": 562}, {"n": 68, "name": "القلم", "page": 564}, {"n": 69, "name": "الحاقة", "page": 566}, {"n": 70, "name": "المعارج", "page": 568}, {"n": 71, "name": "نوح", "page": 570}, {"n": 72, "name": "الجن", "page": 572}, {"n": 73, "name": "المزمل", "page": 574}, {"n": 74, "name": "المدثر", "page": 575}, {"n": 75, "name": "القيامة", "page": 577}, {"n": 76, "name": "الانسان", "page": 578}, {"n": 77, "name": "المرسلات", "page": 580}, {"n": 78, "name": "النبإ", "page": 582}, {"n": 79, "name": "النازعات", "page": 583}, {"n": 80, "name": "عبس", "page": 584}, {"n": 81, "name": "التكوير", "page": 586}, {"n": 82, "name": "الإنفطار", "page": 587}, {"n": 83, "name": "المطففين", "page": 587}, {"n": 84, "name": "الإنشقاق", "page": 589}, {"n": 85, "name": "البروج", "page": 590}, {"n": 86, "name": "الطارق", "page": 591}, {"n": 87, "name": "الأعلى", "page": 591}, {"n": 88, "name": "الغاشية", "page": 592}, {"n": 89, "name": "الفجر", "page": 593}, {"n": 90, "name": "البلد", "page": 594}, {"n": 91, "name": "الشمس", "page": 595}, {"n": 92, "name": "الليل", "page": 595}, {"n": 93, "name": "الضحى", "page": 596}, {"n": 94, "name": "الشرح", "page": 596}, {"n": 95, "name": "التين", "page": 597}, {"n": 96, "name": "العلق", "page": 597}, {"n": 97, "name": "القدر", "page": 598}, {"n": 98, "name": "البينة", "page": 598}, {"n": 99, "name": "الزلزلة", "page": 599}, {"n": 100, "name": "العاديات", "page": 599}, {"n": 101, "name": "القارعة", "page": 600}, {"n": 102, "name": "التكاثر", "page": 600}, {"n": 103, "name": "العصر", "page": 601}, {"n": 104, "name": "الهمزة", "page": 601}, {"n": 105, "name": "الفيل", "page": 601}, {"n": 106, "name": "قريش", "page": 602}, {"n": 107, "name": "الماعون", "page": 602}, {"n": 108, "name": "الكوثر", "page": 602}, {"n": 109, "name": "الكافرون", "page": 603}, {"n": 110, "name": "النصر", "page": 603}, {"n": 111, "name": "المسد", "page": 603}, {"n": 112, "name": "الإخلاص", "page": 604}, {"n": 113, "name": "الفلق", "page": 604}, {"n": 114, "name": "الناس", "page": 604}], "juz": [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582]};
+const IMG=null;const src=p=>'pages/'+String(p).padStart(3,'0')+'.webp';
+const NP=604;
+const LAST=604;
+let page=1,half=0,mode='page',night=false,toolsOn=false,timer=null;
+let bm=JSON.parse(localStorage.getItem('bm')||'[]');
+const q=new URLSearchParams(location.search);
+if(q.get('p'))page=Math.min(LAST,Math.max(1,parseInt(q.get('p'))));
+if(localStorage.getItem('pg')&&!q.get('p'))page=Math.min(LAST,parseInt(localStorage.getItem('pg')));
+if(q.get('mode'))mode=q.get('mode');
+if(q.get('night'))night=q.get('night')==='1';
+if(q.get('half'))half=parseInt(q.get('half'))||0;
+if(q.get('shot')==='1')document.documentElement.classList.add('shot');
+if(localStorage.getItem('night')==='1'&&!q.get('night'))night=true;
+const el=id=>document.getElementById(id);
+function suraOf(p){let s=IDX.surahs[0];for(const x of IDX.surahs){if(x.page<=p)s=x;else break;}return s;}
+function juzOf(p){let j=1;IDX.juz.forEach((sp,i)=>{if(sp<=p)j=i+1;});return j;}
+function draw(){
+  if(page>LAST){page=LAST;}
+  el('pg').src=src(page);
+  el('zoomimg').src=src(page);
+  const s=suraOf(page);
+  el('msura').textContent='سورة '+s.name;
+  el('mjuz').textContent='الجزء '+juzOf(page);
+  el('mpage').textContent='صفحة '+page;
+  el('bbm').textContent=bm.includes(page)?'★':'☆';
+  const wide=(mode==='zoom');
+  el('zoomwrap').classList.toggle('on',wide);
+  el('stage').style.display=wide?'none':'flex';
+  if(mode==='zoom'){
+    el('zoomimg').style.height='100vh';
+    el('zoomimg').style.marginTop='0';
+  }
+  localStorage.setItem('pg',page);
+  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
+}
+function go(d){
+  const n=page+d;
+  if(n<1||n>LAST){toast(n>LAST?'النسخة التجريبية فيها '+LAST+' صفحة فقط':'أول المصحف');return;}
+  page=n;draw();
+}
+function jumpTo(p){if(p>LAST){toast('النسخة التجريبية فيها '+LAST+' صفحة فقط');closeSheet();return;}page=p;draw();closeSheet();}
+let tt=null;
+function toast(m){const t=el('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800);}
+function showTools(){toolsOn=true;el('top').classList.remove('hide');el('bot').classList.remove('hide');clearTimeout(timer);timer=setTimeout(hideTools,2200);}
+function hideTools(){toolsOn=false;el('top').classList.add('hide');el('bot').classList.add('hide');}
+function toggleTools(){toolsOn?hideTools():showTools();}
+el('zc').onclick=toggleTools;
+el('zr').onclick=()=>{go(-1);if(toolsOn)showTools();};
+el('zl').onclick=()=>{go(1);if(toolsOn)showTools();};
+let x0=null,y0=null;
+addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY;},{passive:true});
+addEventListener('touchend',e=>{
+  if(x0===null)return;
+  const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;
+  if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))go(dx>0?1:-1);
+  x0=null;},{passive:true});
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')go(1);if(e.key==='ArrowRight')go(-1);});
+el('bmenu').onclick=openSheet;
+el('bbm').onclick=()=>{const i=bm.indexOf(page);if(i>=0){bm.splice(i,1);toast('اتشالت العلامة');}else{bm.push(page);toast('اتحفظت علامة صفحة '+page);}localStorage.setItem('bm',JSON.stringify(bm));el('bbm').textContent=bm.includes(page)?'★':'☆';renderList();};
+el('bjump').onclick=()=>{openSheet();el('jump').classList.add('on');el('pinp').focus();};
+el('pinpgo').onclick=()=>{const v=parseInt(el('pinp').value);if(v>=1)jumpTo(v);};
+el('bnight').onclick=()=>{night=!night;document.body.classList.toggle('night',night);localStorage.setItem('night',night?'1':'0');el('bnight').textContent=night?'نهاري':'ليلي';};
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;half=0;draw();showTools();});
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');curTab=t.dataset.t;renderList();});
+let curTab='sura';
+function openSheet(){el('sheet').classList.add('on');renderList();}
+function closeSheet(){el('sheet').classList.remove('on');el('jump').classList.remove('on');}
+el('sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet();};
+function renderList(){
+  const L=el('list');L.innerHTML='';
+  if(curTab==='sura'){
+    IDX.surahs.forEach(s=>{const d=document.createElement('div');d.className='it';
+      d.innerHTML='<span>'+s.n+'. سورة '+s.name+'</span><span class="p">صفحة '+s.page+'</span>';
+      d.onclick=()=>jumpTo(s.page);L.appendChild(d);});
+  }else if(curTab==='juz'){
+    IDX.juz.forEach((p,i)=>{const d=document.createElement('div');d.className='it';
+      d.innerHTML='<span>الجزء '+(i+1)+'</span><span class="p">صفحة '+p+'</span>';
+      d.onclick=()=>jumpTo(p);L.appendChild(d);});
+  }else{
+    if(!bm.length){L.innerHTML='<div class="it">مفيش علامات لسه — اضغط ☆ فوق</div>';}
+    bm.slice().sort((a,b)=>a-b).forEach(p=>{const d=document.createElement('div');d.className='it';
+      d.innerHTML='<span>صفحة '+p+'</span><span class="p">'+suraOf(p).name+'</span>';
+      d.onclick=()=>jumpTo(p);L.appendChild(d);});
+  }
+}
+document.body.classList.toggle('night',night);
+el('bnight').textContent=night?'نهاري':'ليلي';
+if(q.get('tools')==='1'){showTools();}else{hideTools();}
+if(q.get('sheet')==='1'){openSheet();}
+draw();
+
+el('boff').onclick=async()=>{
+  if(!('caches' in window)){toast('المتصفح مش بيدعم التخزين');return;}
+  const c=await caches.open('quran-pages-v1');let done=0;
+  el('boff').textContent='بينزل… 0/604';
+  for(let p=1;p<=604;p++){
+    const u=src(p);
+    if(!(await c.match(u))){try{await c.add(u);}catch(e){}}
+    done++;if(done%10===0)el('boff').textContent='بينزل… '+done+'/604';
+  }
+  el('boff').textContent='تم التحميل ✓';toast('المصحف كله على الجهاز');
+};
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+</script></body></html>
