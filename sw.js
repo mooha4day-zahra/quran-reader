@@ -1,5 +1,28 @@
-const CACHE = 'quran-pages-v4';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+importScripts('./cache-name.js');
+
+const CACHE = self.QURAN_CACHE;
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './cache-name.js'];
+const PAGE_CACHE_RE = /^quran-pages-v/;
+
+/* Old page caches are migrated into the current one, never thrown away:
+   a reader who already downloaded the 604 pages keeps them across updates. */
+async function migrateOldCaches(){
+  const keys = await caches.keys();
+  const cur = await caches.open(CACHE);
+  for (const k of keys){
+    if (k === CACHE || !PAGE_CACHE_RE.test(k)) continue;
+    let old;
+    try { old = await caches.open(k); } catch (e) { continue; }
+    const reqs = await old.keys();
+    for (const r of reqs){
+      const hit = await old.match(r);
+      if (!hit) continue;
+      if (await cur.match(r)) continue;
+      try { await cur.put(r, hit); } catch (e) {}
+    }
+    await caches.delete(k);
+  }
+}
 
 self.addEventListener('install', function(e){
   e.waitUntil((async function(){
@@ -13,8 +36,7 @@ self.addEventListener('install', function(e){
 
 self.addEventListener('activate', function(e){
   e.waitUntil((async function(){
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(function(k){ return k !== CACHE; }).map(function(k){ return caches.delete(k); }));
+    await migrateOldCaches();
     await self.clients.claim();
   })());
 });
