@@ -1,6 +1,15 @@
-const CACHE = 'quran-pages-v3';
+const CACHE = 'quran-pages-v4';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
-self.addEventListener('install', function(e){ self.skipWaiting(); });
+self.addEventListener('install', function(e){
+  e.waitUntil((async function(){
+    const c = await caches.open(CACHE);
+    await Promise.all(SHELL.map(function(u){
+      return c.add(new Request(u, {cache:'reload'})).catch(function(){});
+    }));
+    await self.skipWaiting();
+  })());
+});
 
 self.addEventListener('activate', function(e){
   e.waitUntil((async function(){
