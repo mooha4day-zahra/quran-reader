@@ -127,6 +127,22 @@ body.night .tab{background:rgba(255,255,255,.07)}
 }
 #toast.on{opacity:1}
 .shot *{transition:none!important;animation:none!important}
+
+:root{--accent:#14523f;--gold:#c9a45c;--chrome:#fffdf8}
+body.night{--accent:#2f7a5f;--chrome:#14211d}
+#top.chrome{background:var(--accent);color:#fff;border-bottom:3px solid var(--gold);padding-bottom:10px}
+#meta,#meta b{color:#fff}#meta b{display:block;font-size:18px;font-family:"Noto Naskh Arabic",serif}
+#top .btn{background:transparent;color:#fff;border-color:var(--gold)}
+#bot.chrome{background:var(--chrome);border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18)}
+#rng{width:100%;accent-color:var(--accent);margin-bottom:8px;height:28px;touch-action:auto}
+#bot .nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#bot .nav .btn{font-size:14px;padding:12px 4px;border-radius:16px}
+#zoomVal{display:none}
+#q{display:none;margin:4px 10px 8px;padding:12px 14px;border-radius:14px;border:1px solid var(--gold);background:var(--btn);color:var(--ink);font:16px inherit}
+#q.on{display:block}
+.tab.on{box-shadow:inset 0 -3px 0 var(--gold)}
+.it{margin:6px 10px;border:1px solid var(--line);border-radius:14px;background:var(--btn)}
+.it.cur{border-color:var(--gold);border-width:2px}
 </style>
 </head>
 <body>
@@ -135,18 +151,21 @@ body.night .tab{background:rgba(255,255,255,.07)}
 
 <header class="chrome hide" id="top">
   <div class="row">
-    <button class="btn" id="bIndex" aria-label="الفهرس">فهرس</button>
+    <span style="width:44px"></span>
     <div id="meta"><b id="mSura">—</b><span class="sep">·</span><span id="mJuz">—</span><span class="sep">·</span><span id="mPage">—</span></div>
     <button class="btn" id="bMark" aria-label="علامة">☆</button>
   </div>
 </header>
 
 <footer class="chrome hide" id="bot">
-  <div class="row">
+  <input type="range" id="rng" min="1" max="604" aria-label="رقم الصفحة">
+  <div class="nav">
+    <button class="btn" id="bIndex">الفهرس</button>
+    <button class="btn" id="bBm">علاماتي</button>
     <button class="btn" id="bZoom">تكبير</button>
-    <span id="zoomVal">100%</span>
     <button class="btn" id="bNight">ليلي</button>
   </div>
+  <span id="zoomVal"></span>
 </footer>
 
 <div id="sheet">
@@ -157,6 +176,7 @@ body.night .tab{background:rgba(255,255,255,.07)}
       <div class="tab" data-t="bm">علاماتي</div>
       <div class="tab" data-t="page">صفحة</div>
     </div>
+    <input id="q" type="search" placeholder="ابحث عن سورة">
     <div id="jumpRow">
       <input id="pinp" type="number" min="1" max="604" inputmode="numeric" placeholder="رقم الصفحة">
       <button class="btn" id="pgo">انتقال</button>
@@ -169,6 +189,7 @@ body.night .tab{background:rgba(255,255,255,.07)}
 </div>
 <div id="toast"></div>
 
+<script src="cache-name.js"></script>
 <script>
 (function(){
 'use strict';
@@ -212,6 +233,7 @@ var natW = 1135, natH = 1645;
 var night = false;
 var marks = [];
 var ready = false;
+var toStart = false;
 
 try{ marks = JSON.parse(localStorage.getItem('qbm') || '[]') || []; }catch(e){ marks = []; }
 
@@ -251,7 +273,7 @@ function render(now){
   clamp();
   var s = scale();
   IMG.style.transform = 'translate3d(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px,0) scale(' + s.toFixed(4) + ')';
-  el('zoomVal').textContent = (mode === 'cover' || zoom > 1.05) ? ('×' + (Math.round(zoom * 10) / 10)) : '١٠٠٪';
+  updateZoomBtn();
 }
 function renderSoon(){ if (raf) return; raf = requestAnimationFrame(function(){ raf = 0; render(); }); }
 
@@ -260,13 +282,17 @@ function setPage(p, keepZoom){
   if (p < 1) { toast('أول المصحف'); return; }
   if (p > NP) { toast('آخر المصحف'); return; }
   page = p;
-  if (!keepZoom){ zoom = 1; }
+  if (!keepZoom){ zoom = 1; mode = 'fit'; }
+  /* a new page opens at the start of the first line: top right */
+  toStart = !!keepZoom;
+  if (toStart){ tx = -1e6; ty = 0; }
   SPIN.classList.add('on');
   IMG.src = src(page);
   var s = suraOf(page);
   el('mSura').textContent = 'سورة ' + s.name;
   el('mJuz').textContent = 'الجزء ' + ar(juzOf(page));
   el('mPage').textContent = 'صفحة ' + ar(page);
+  el('rng').value = page;
   el('bMark').textContent = marks.indexOf(page) >= 0 ? '★' : '☆';
   try{ localStorage.setItem('qpg', String(page)); }catch(e){}
   preload(page + 1); preload(page - 1);
@@ -286,6 +312,7 @@ IMG.addEventListener('load', function(){
   ready = true;
   SPIN.classList.remove('on');
   IMG.style.visibility = 'visible';
+  if (toStart){ tx = -1e6; ty = 0; toStart = false; }
   render(true);
 });
 IMG.addEventListener('error', function(){
@@ -379,22 +406,25 @@ function onUp(e){
       return;
     }
 
-    /* swipe to turn the page (only when the page is not panned) */
-    var v = vp(), s = scale();
-    var over = (natW * s > v.w + 1) || (natH * s > v.h + 1);
-    if (!over && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2){
-      if (dx > 0) setPage(page + 1); else setPage(page - 1);
+    /* swipe to turn the page: when enlarged, only once that side of the page is reached */
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2){
+      if (dx > 0 && atLeft(gg.tx0)) turn(1);
+      else if (dx < 0 && atRight(gg.tx0)) turn(-1);
     }
   }
 }
+
+function atLeft(x){ return x >= -2 || natW * scale() <= vp().w + 1; }
+function atRight(x){ return x <= vp().w - natW * scale() + 2 || natW * scale() <= vp().w + 1; }
+function turn(step){ setPage(page + step, zoomed()); }
 
 function handleTap(x, y){
   var v = vp();
   var fx = x / v.w;
   var chromeVisible = !el('top').classList.contains('hide');
   if (zoom > 1.05 || mode === 'cover'){
-    if (fx < 0.28){ tx += v.w * 0.4; render(true); showChrome(); return; }
-    if (fx > 0.72){ tx -= v.w * 0.4; render(true); showChrome(); return; }
+    if (fx < 0.28){ if (atLeft(tx)) turn(1); else { tx += v.w * 0.6; render(true); } return; }
+    if (fx > 0.72){ if (atRight(tx)) turn(-1); else { tx -= v.w * 0.6; render(true); } return; }
     if (chromeVisible) hideChrome(); else showChrome();
     return;
   }
@@ -404,18 +434,24 @@ function handleTap(x, y){
 }
 
 function toggleZoomAt(x, y){
-  var bs = baseScale();
-  if (zoom > 1.05){
-    zoom = 1; render(true);
+  if (zoomed()){
+    mode = 'fit'; zoom = 1; render(true);
   } else {
-    var z1 = 2.4, s0 = bs * zoom, s1 = bs * z1;
-    var cx = (x - tx) / s0, cy = (y - ty) / s0;
-    zoom = z1;
-    tx = x - cx * s1;
-    ty = y - cy * s1;
-    render(true);
+    enlarge(x, y);
   }
   showChrome();
+}
+/* fill the screen, keeping the letters' proportions. If the whole page already
+   fills it, enlarge a little so the button still does something. */
+function enlarge(x, y){
+  var s0 = scale();
+  var cx = (x - tx) / s0, cy = (y - ty) / s0;
+  mode = 'cover'; zoom = 1;
+  if (scale() < s0 * 1.15) zoom = 1.35;
+  var s1 = scale();
+  tx = x - cx * s1;
+  ty = y - cy * s1;
+  render(true);
 }
 
 if (window.PointerEvent){
@@ -476,7 +512,7 @@ function showChrome(){
   el('top').classList.remove('hide');
   el('bot').classList.remove('hide');
   clearTimeout(hideTimer);
-  hideTimer = setTimeout(hideChrome, 2600);
+  hideTimer = setTimeout(hideChrome, 5000);
 }
 function hideChrome(){
   el('top').classList.add('hide');
@@ -502,7 +538,8 @@ function updateZoomBtn(){
   if (!b) return;
   b.textContent = zoomed() ? 'إرجاع' : 'تكبير';
   b.classList.toggle('on', zoomed());
-  el('zoomVal').textContent = zoomed() ? ('×' + (Math.round(zoom * 10) / 10)) : '١٠٠٪';
+  var v = vp(), fit = Math.min(v.w / natW, v.h / natH) || 1;
+  el('zoomVal').textContent = zoomed() ? ('×' + (Math.round(scale() / fit * 10) / 10)) : '١٠٠٪';
 }
 function toggleZoom(){
   if (zoomed()){
@@ -510,19 +547,11 @@ function toggleZoom(){
     render(true);
     toast('الصفحة كاملة');
   } else {
-    /* close reading: 2x around the middle of the page. Any enlargement past the
-       screen width must be panned — the page always starts out taking the phone. */
-    mode = 'fit';
-    var v = vp(), s0 = scale();
-    var cx = (v.w / 2 - tx) / s0, cy = (v.h / 2 - ty) / s0;
-    zoom = 2;
-    var s1 = scale();
-    tx = v.w / 2 - cx * s1;
-    ty = v.h / 2 - cy * s1;
-    render(true);
-    toast('مكبّرة ٢× — اسحب للتحريك، ودوس إرجاع للصفحة الكاملة');
+    var v = vp();
+    enlarge(v.w / 2, v.h / 2);
+    tx = -1e6; ty = 0; render(true);   /* start at the top right */
+    toast('اسحب للتحريك، واسحب تاني عند الحافة لتقليب الصفحة');
   }
-  updateZoomBtn();
   showChrome();
 }
 el('bZoom').onclick = toggleZoom;
@@ -578,6 +607,13 @@ el('pgo').onclick = function(){
 };
 el('pinp').addEventListener('keydown', function(e){ if (e.key === 'Enter') el('pgo').click(); });
 
+function norm(t){ return t.replace(/[\u064B-\u0652\u0670]/g,'').replace(/[أإآٱ]/g,'ا'); }
+function filterList(){
+  var q = curTab === 'sura' ? norm(el('q').value.trim()) : '';
+  el('q').classList.toggle('on', curTab === 'sura');
+  el('list').querySelectorAll('.it').forEach(function(d){ d.style.display = norm(d.textContent).indexOf(q) >= 0 ? '' : 'none'; });
+}
+el('q').addEventListener('input', filterList);
 function renderList(){
   var L = el('list');
   var frag = document.createDocumentFragment();
@@ -637,6 +673,7 @@ function renderList(){
   }
   L.innerHTML = '';
   L.appendChild(frag);
+  filterList();
   if (curTab === 'sura' || curTab === 'juz'){
     var cur = L.querySelector('.it.cur');
     if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'center' });
@@ -644,7 +681,10 @@ function renderList(){
 }
 
 /* ---------- boot ---------- */
-el('bIndex').onclick = function(){ openSheet('sura'); };
+el('bIndex').onclick = function(){ el('q').value = ''; openSheet('sura'); };
+el('bBm').onclick = function(){ openSheet('bm'); };
+el('rng').oninput = function(){ clearTimeout(hideTimer); el('mPage').textContent = 'صفحة ' + ar(+this.value); };
+el('rng').onchange = function(){ setPage(+this.value); showChrome(); };
 el('bMark').textContent = marks.indexOf(page) >= 0 ? '★' : '☆';
 document.body.classList.toggle('night', night);
 if (TINT) document.body.classList.add('tint');
@@ -666,12 +706,13 @@ if (qp.zoom) { setTimeout(function(){ zoom = parseFloat(qp.zoom) || 1; render(tr
 /* offline copy for the web build only (the app already ships every page) */
 if (IS_WEB && el('bOff')){
   el('bOff').onclick = function(){
-    if (!('caches' in window)){ toast('المتصفح مش بيدعم التخزين'); return; }
+    var CACHE = self.QURAN_CACHE;
+    if (!('caches' in window) || !CACHE){ toast('المتصفح مش بيدعم التخزين'); return; }
     if (!window.confirm('تحميل المصحف كله على الجهاز؟ الحجم حوالي ١٥٠ ميجا والتحميل بياخد وقت على النت الضعيف.')) return;
     var btn = el('bOff'), done = 0, i = 1, failed = 0;
     btn.disabled = true;
     btn.textContent = 'بينزل… ' + ar(0) + '/' + ar(NP);
-    caches.open('quran-pages-v2').then(function(c){
+    caches.open(CACHE).then(function(c){
       (function step(){
         if (i > NP){
           if (failed){
