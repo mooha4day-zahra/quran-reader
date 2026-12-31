@@ -1,4 +1,4 @@
-const CACHE = 'quran-pages-v2';
+const CACHE = 'quran-pages-v3';
 
 self.addEventListener('install', function(e){ self.skipWaiting(); });
 
