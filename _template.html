@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#d9e7f1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>المصحف الشريف</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --paper:#d9e7f1;
+  --ink:#2a2620;
+  --dim:#6b6459;
+  --chrome:rgba(250,248,243,.97);
+  --line:rgba(0,0,0,.09);
+  --btn:#ffffff;
+  --accent:#1f5f78;
+  --accent-ink:#ffffff;
+}
+body.night{
+  --ink:#e8e4dc;
+  --dim:#9a948a;
+  --chrome:rgba(18,19,22,.97);
+  --line:rgba(255,255,255,.12);
+  --btn:#1c1c21;
+  --accent:#2b7fa0;
+  --accent-ink:#ffffff;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{
+  height:100%;width:100%;overflow:hidden;background:var(--paper);color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Naskh Arabic",sans-serif;
+  overscroll-behavior:none;touch-action:none;
+  -webkit-user-select:none;user-select:none;
+}
+body.night{background:#000}
+
+/* ===== page viewer ===== */
+#viewer{position:fixed;inset:0;overflow:hidden;touch-action:none;background:var(--paper)}
+body.night #viewer{background:#000}
+body.tint #pg{mix-blend-mode:multiply}
+body.tint.night #pg{mix-blend-mode:normal}
+body.tint .chrome{background:rgba(238,245,250,.97)}
+#pg{
+  position:absolute;top:0;left:0;transform-origin:0 0;
+  max-width:none;max-height:none;display:block;
+  will-change:transform;background:transparent;
+  -webkit-user-drag:none;
+}
+body.night #pg{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.96)}
+#spin{
+  position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;
+  border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;
+  animation:sp .8s linear infinite;opacity:0;transition:opacity .2s;pointer-events:none;z-index:4
+}
+#spin.on{opacity:1}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ===== chrome ===== */
+.chrome{
+  position:fixed;left:0;right:0;z-index:10;background:var(--chrome);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  border-color:var(--line);transition:transform .2s ease,opacity .2s ease;
+}
+#top{top:0;border-bottom:1px solid var(--line);padding:calc(6px + env(safe-area-inset-top)) 10px 6px}
+#bot{bottom:0;border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+.chrome.hide{opacity:0;pointer-events:none}
+#top.hide{transform:translateY(-104%)}
+#bot.hide{transform:translateY(104%)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#meta{flex:1;text-align:center;font-size:12.5px;color:var(--dim);line-height:1.45;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#meta b{color:var(--ink);font-weight:600;font-size:14px}
+#meta .sep{opacity:.5;margin:0 5px}
+.btn{
+  background:var(--btn);border:1px solid var(--line);border-radius:12px;
+  padding:9px 11px;font-size:14px;color:var(--ink);font-family:inherit;
+  cursor:pointer;min-width:44px;min-height:42px;line-height:1.2;
+}
+.btn:active{transform:scale(.97)}
+.btn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#bot .row{gap:6px}
+#bot .btn{flex:0 0 auto;font-size:13px;padding:9px 8px}
+#zoomBox{display:flex;align-items:center;gap:4px}
+#zoomBox .btn{min-width:40px;padding:9px 6px}
+#zoomVal{font-size:12.5px;color:var(--dim);min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+
+/* ===== sheet ===== */
+#sheet{position:fixed;inset:0;z-index:20;background:rgba(20,18,14,.45);display:none}
+#sheet.on{display:block}
+#panel{
+  position:absolute;left:0;right:0;bottom:0;top:7%;background:var(--paper);
+  border-radius:18px 18px 0 0;display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:0 -8px 30px rgba(0,0,0,.18);
+}
+body.night #panel{background:#13151a}
+#tabs{display:flex;gap:6px;padding:10px 10px 6px}
+.tab{flex:1;text-align:center;padding:11px 6px;border-radius:12px;background:rgba(0,0,0,.05);font-size:14px;cursor:pointer;color:var(--ink)}
+body.night .tab{background:rgba(255,255,255,.07)}
+.tab.on{background:var(--accent);color:var(--accent-ink)}
+#jumpRow{display:none;gap:8px;padding:6px 10px 10px;align-items:center}
+#jumpRow.on{display:flex}
+#pinp{
+  flex:1;padding:11px 12px;border-radius:12px;border:1px solid var(--line);
+  font-size:16px;font-family:inherit;background:var(--btn);color:var(--ink);text-align:center;
+}
+#list{overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+.it{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  padding:13px 14px;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer;
+}
+.it:active{background:rgba(0,0,0,.04)}
+.it.cur{background:rgba(31,95,120,.10)}
+.it .n{display:flex;align-items:center;gap:8px}
+.it .p{font-size:12px;color:var(--dim);white-space:nowrap}
+.it .del{color:#b23b3b;font-size:18px;padding:0 6px;line-height:1}
+.empty{padding:26px 16px;text-align:center;color:var(--dim);font-size:14px;line-height:1.7}
+
+#toast{
+  position:fixed;left:50%;bottom:96px;transform:translateX(-50%);
+  background:rgba(28,26,22,.92);color:#fff;padding:9px 16px;border-radius:20px;
+  font-size:13px;z-index:30;opacity:0;transition:opacity .18s;pointer-events:none;
+  max-width:86%;text-align:center
+}
+#toast.on{opacity:1}
+.shot *{transition:none!important;animation:none!important}
+
+:root{--accent:#14523f;--gold:#c9a45c;--chrome:#fffdf8}
+body.night{--accent:#2f7a5f;--chrome:#14211d}
+#top.chrome{background:var(--accent);color:#fff;border-bottom:3px solid var(--gold);padding-bottom:10px}
+#meta,#meta b{color:#fff}#meta b{display:block;font-size:18px;font-family:"Noto Naskh Arabic",serif}
+#top .btn{background:transparent;color:#fff;border-color:var(--gold)}
+#bot.chrome{background:var(--chrome);border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18)}
+#rng{width:100%;accent-color:var(--accent);margin-bottom:8px;height:28px;touch-action:auto}
+#bot .nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#bot .nav .btn{font-size:14px;padding:12px 4px;border-radius:16px}
+#zoomVal{display:none}
+#q{display:none;margin:4px 10px 8px;padding:12px 14px;border-radius:14px;border:1px solid var(--gold);background:var(--btn);color:var(--ink);font:16px inherit}
+#q.on{display:block}
+.tab.on{box-shadow:inset 0 -3px 0 var(--gold)}
+.it{margin:6px 10px;border:1px solid var(--line);border-radius:14px;background:var(--btn)}
+.it.cur{border-color:var(--gold);border-width:2px}
+</style>
+</head>
+<body>
+<div id="viewer"><img id="pg" alt="صفحة المصحف" draggable="false"></div>
+<div id="spin"></div>
+
+<header class="chrome hide" id="top">
+  <div class="row">
+    <span style="width:44px"></span>
+    <div id="meta"><b id="mSura">—</b><span class="sep">·</span><span id="mJuz">—</span><span class="sep">·</span><span id="mPage">—</span></div>
+    <button class="btn" id="bMark" aria-label="علامة">☆</button>
+  </div>
+</header>
+
+<footer class="chrome hide" id="bot">
+  <input type="range" id="rng" min="1" max="604" aria-label="رقم الصفحة">
+  <div class="nav">
+    <button class="btn" id="bIndex">الفهرس</button>
+    <button class="btn" id="bBm">علاماتي</button>
+    <button class="btn" id="bZoom">تكبير</button>
+    <button class="btn" id="bNight">ليلي</button>
+  </div>
+  <span id="zoomVal"></span>
+</footer>
+
+<div id="sheet">
+  <div id="panel">
+    <div id="tabs">
+      <div class="tab on" data-t="sura">السور</div>
+      <div class="tab" data-t="juz">الأجزاء</div>
+      <div class="tab" data-t="bm">علاماتي</div>
+      <div class="tab" data-t="page">صفحة</div>
+    </div>
+    <input id="q" type="search" placeholder="ابحث عن سورة">
+    <div id="jumpRow">
+      <input id="pinp" type="number" min="1" max="604" inputmode="numeric" placeholder="رقم الصفحة">
+      <button class="btn" id="pgo">انتقال</button>
+    </div>
+    <div id="offRow" style="display:none;padding:0 10px 10px">
+      <button class="btn" id="bOff" style="width:100%">تحميل المصحف كله للاستخدام أوفلاين</button>
+    </div>
+    <div id="list"></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="cache-name.js"></script>
+<script>
+(function(){
+'use strict';
+var IDX = __IDX__;
+var PAPER = '__PAPER__';
+var TINT = __TINT__;
+var NP = 604;
+var IS_WEB = (location.protocol === 'http:' || location.protocol === 'https:');
+
+var el = function(id){ return document.getElementById(id); };
+var VIEW = el('viewer'), IMG = el('pg'), SPIN = el('spin');
+
+function src(p){ return 'pages/' + ('00' + p).slice(-3) + '.webp'; }
+function suraOf(p){
+  var exact = null, prev = IDX.surahs[0];
+  for (var i=0;i<IDX.surahs.length;i++){
+    var s = IDX.surahs[i];
+    if (s.page <= p){ if (s.page === p && !exact) exact = s; prev = s; } else break;
+  }
+  return exact || prev;
+}
+function juzOf(p){ var j = 1; for (var i=0;i<IDX.juz.length;i++){ if (IDX.juz[i] <= p) j = i+1; } return j; }
+function ar(n){ return String(n).replace(/[0-9]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[+d]; }); }
+
+var toastTimer = 0;
+function toast(msg){
+  var t = el('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove('on'); }, 1800);
+}
+
+/* ---------- state ---------- */
+var page = 1;
+var mode = 'fit';              /* 'fit' = whole page visible | 'cover' = fills screen */
+var zoom = 1;                  /* user zoom on top of the base scale */
+var tx = 0, ty = 0;
+var natW = 1135, natH = 1645;
+var night = false;
+var marks = [];
+var ready = false;
+var toStart = false;
+
+try{ marks = JSON.parse(localStorage.getItem('qbm') || '[]') || []; }catch(e){ marks = []; }
+
+var qs = location.search.replace(/^\?/, '');
+var qp = {};
+qs.split('&').forEach(function(kv){ if(!kv) return; var a = kv.split('='); qp[a[0]] = decodeURIComponent(a[1]||''); });
+
+if (qp.p) page = Math.max(1, Math.min(NP, parseInt(qp.p,10) || 1));
+else { try{ var last = parseInt(localStorage.getItem('qpg'),10); if (last>=1 && last<=NP) page = last; }catch(e){} }
+if (qp.mode === 'cover') mode = 'cover';
+if (qp.night === '1') night = true;
+else if (qp.night !== '0'){ try{ night = localStorage.getItem('qnight') === '1'; }catch(e){} }
+if (qp.shot === '1') document.documentElement.classList.add('shot');
+
+/* ---------- scale / transform ---------- */
+function vp(){ return { w: VIEW.clientWidth, h: VIEW.clientHeight }; }
+function baseScale(){
+  var v = vp();
+  if (!v.w || !v.h) return 1;
+  var fw = v.w / natW, fh = v.h / natH;
+  return (mode === 'cover') ? Math.max(fw, fh) : Math.min(fw, fh);
+}
+function scale(){ return baseScale() * zoom; }
+
+function clamp(){
+  var v = vp(), s = scale(), w = natW * s, h = natH * s;
+  if (w <= v.w + 0.5) tx = (v.w - w) / 2;
+  else tx = Math.min(0, Math.max(v.w - w, tx));
+  if (h <= v.h + 0.5) ty = (v.h - h) / 2;
+  else ty = Math.min(0, Math.max(v.h - h, ty));
+}
+
+var raf = 0;
+function render(now){
+  if (now !== true && raf) return;
+  if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  clamp();
+  var s = scale();
+  IMG.style.transform = 'translate3d(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px,0) scale(' + s.toFixed(4) + ')';
+  updateZoomBtn();
+}
+function renderSoon(){ if (raf) return; raf = requestAnimationFrame(function(){ raf = 0; render(); }); }
+
+/* ---------- page ---------- */
+function setPage(p, keepZoom){
+  if (p < 1) { toast('أول المصحف'); return; }
+  if (p > NP) { toast('آخر المصحف'); return; }
+  page = p;
+  if (!keepZoom){ zoom = 1; mode = 'fit'; }
+  /* a new page opens at the start of the first line: top right */
+  toStart = !!keepZoom;
+  if (toStart){ tx = -1e6; ty = 0; }
+  SPIN.classList.add('on');
+  IMG.src = src(page);
+  var s = suraOf(page);
+  el('mSura').textContent = 'سورة ' + s.name;
+  el('mJuz').textContent = 'الجزء ' + ar(juzOf(page));
+  el('mPage').textContent = 'صفحة ' + ar(page);
+  el('rng').value = page;
+  el('bMark').textContent = marks.indexOf(page) >= 0 ? '★' : '☆';
+  try{ localStorage.setItem('qpg', String(page)); }catch(e){}
+  preload(page + 1); preload(page - 1);
+  render();
+  if (sheetOpen) renderList();
+}
+var preloaded = {};
+function preload(p){
+  if (p < 1 || p > NP || preloaded[p]) return;
+  preloaded[p] = 1;
+  var im = new Image(); im.src = src(p);
+}
+
+IMG.addEventListener('load', function(){
+  natW = IMG.naturalWidth || natW;
+  natH = IMG.naturalHeight || natH;
+  ready = true;
+  SPIN.classList.remove('on');
+  IMG.style.visibility = 'visible';
+  if (toStart){ tx = -1e6; ty = 0; toStart = false; }
+  render(true);
+});
+IMG.addEventListener('error', function(){
+  SPIN.classList.remove('on');
+  toast('تعذر تحميل الصفحة ' + ar(page));
+});
+
+/* ---------- gestures ---------- */
+var pts = {};          /* pointerId -> {x,y} */
+var np = 0;
+var g = null;
+var lastTap = 0, lastTapX = 0, lastTapY = 0;
+
+function ptList(){ var a = []; for (var k in pts) if (pts.hasOwnProperty(k)) a.push(pts[k]); return a; }
+
+function onDown(e){
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  try{ VIEW.setPointerCapture(e.pointerId); }catch(err){}
+  pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+  np++;
+  if (np === 1){
+    g = { kind: 'pan', x0: e.clientX, y0: e.clientY, tx0: tx, ty0: ty, t0: Date.now(), moved: 0, ax: e.clientX, ay: e.clientY };
+  } else if (np === 2){
+    var a = ptList();
+    g = {
+      kind: 'pinch',
+      d0: Math.max(1, Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y)),
+      z0: zoom, tx0: tx, ty0: ty,
+      mx0: (a[0].x + a[1].x) / 2, my0: (a[0].y + a[1].y) / 2,
+      s0: scale()
+    };
+  }
+  if (np >= 1) e.preventDefault();
+}
+
+function onMove(e){
+  if (!pts[e.pointerId]) return;
+  pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+  if (!g) return;
+  e.preventDefault();
+
+  if (g.kind === 'pinch' && np >= 2){
+    var a = ptList();
+    if (a.length < 2) return;
+    var d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+    var mx = (a[0].x + a[1].x) / 2, my = (a[0].y + a[1].y) / 2;
+    var nz = Math.max(1, Math.min(6, g.z0 * (d / g.d0)));
+    var bs = baseScale(), s1 = bs * nz;
+    var cx = (g.mx0 - g.tx0) / g.s0, cy = (g.my0 - g.ty0) / g.s0;
+    zoom = nz;
+    tx = mx - cx * s1;
+    ty = my - cy * s1;
+    renderSoon();
+    return;
+  }
+
+  if (g.kind === 'pan'){
+    var dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+    g.moved = Math.max(g.moved, Math.hypot(dx, dy));
+    var v = vp(), s = scale(), over = (natW * s > v.w + 1) || (natH * s > v.h + 1);
+    if (over){
+      tx = g.tx0 + dx;
+      ty = g.ty0 + dy;
+      renderSoon();
+    }
+  }
+}
+
+function onUp(e){
+  if (!pts[e.pointerId]) return;
+  delete pts[e.pointerId];
+  np = Math.max(0, np - 1);
+  if (np > 0){ return; }
+  var gg = g; g = null;
+  if (!gg) return;
+
+  var now = Date.now();
+  if (gg.kind === 'pan'){
+    var dx = e.clientX - gg.x0, dy = e.clientY - gg.y0;
+    var dur = now - gg.t0;
+
+    /* double tap */
+    if (gg.moved < 12 && dur < 320){
+      if (now - lastTap < 320 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 40){
+        lastTap = 0;
+        toggleZoomAt(e.clientX, e.clientY);
+        return;
+      }
+      lastTap = now; lastTapX = e.clientX; lastTapY = e.clientY;
+      handleTap(e.clientX, e.clientY);
+      return;
+    }
+
+    /* swipe to turn the page: when enlarged, only once that side of the page is reached */
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2){
+      if (dx > 0 && atLeft(gg.tx0)) turn(1);
+      else if (dx < 0 && atRight(gg.tx0)) turn(-1);
+    }
+  }
+}
+
+function atLeft(x){ return x >= -2 || natW * scale() <= vp().w + 1; }
+function atRight(x){ return x <= vp().w - natW * scale() + 2 || natW * scale() <= vp().w + 1; }
+function turn(step){ setPage(page + step, zoomed()); }
+
+function handleTap(x, y){
+  var v = vp();
+  var fx = x / v.w;
+  var chromeVisible = !el('top').classList.contains('hide');
+  if (zoom > 1.05 || mode === 'cover'){
+    if (fx < 0.28){ if (atLeft(tx)) turn(1); else { tx += v.w * 0.6; render(true); } return; }
+    if (fx > 0.72){ if (atRight(tx)) turn(-1); else { tx -= v.w * 0.6; render(true); } return; }
+    if (chromeVisible) hideChrome(); else showChrome();
+    return;
+  }
+  if (fx < 0.28){ setPage(page + 1); showChrome(); return; }
+  if (fx > 0.72){ setPage(page - 1); showChrome(); return; }
+  if (chromeVisible) hideChrome(); else showChrome();
+}
+
+function toggleZoomAt(x, y){
+  if (zoomed()){
+    mode = 'fit'; zoom = 1; render(true);
+  } else {
+    enlarge(x, y);
+  }
+  showChrome();
+}
+/* fill the screen, keeping the letters' proportions. If the whole page already
+   fills it, enlarge a little so the button still does something. */
+function enlarge(x, y){
+  var s0 = scale();
+  var cx = (x - tx) / s0, cy = (y - ty) / s0;
+  mode = 'cover'; zoom = 1;
+  if (scale() < s0 * 1.15) zoom = 1.35;
+  var s1 = scale();
+  tx = x - cx * s1;
+  ty = y - cy * s1;
+  render(true);
+}
+
+if (window.PointerEvent){
+  VIEW.addEventListener('pointerdown', onDown, { passive: false });
+  VIEW.addEventListener('pointermove', onMove, { passive: false });
+  VIEW.addEventListener('pointerup', onUp, { passive: false });
+  VIEW.addEventListener('pointercancel', function(e){ if (pts[e.pointerId]) { delete pts[e.pointerId]; np = Math.max(0,np-1); g = null; } });
+} else {
+  /* older WebViews: drive the same handlers from touch events */
+  var shim = function(t){
+    return { clientX: t.clientX, clientY: t.clientY, pointerId: t.identifier, pointerType: 'touch', button: 0, preventDefault: function(){} };
+  };
+  VIEW.addEventListener('touchstart', function(e){
+    e.preventDefault();
+    for (var i=0;i<e.changedTouches.length;i++) onDown(shim(e.changedTouches[i]));
+  }, { passive: false });
+  VIEW.addEventListener('touchmove', function(e){
+    e.preventDefault();
+    for (var i=0;i<e.changedTouches.length;i++) onMove(shim(e.changedTouches[i]));
+  }, { passive: false });
+  var endAll = function(e){
+    for (var i=0;i<e.changedTouches.length;i++) onUp(shim(e.changedTouches[i]));
+  };
+  VIEW.addEventListener('touchend', endAll);
+  VIEW.addEventListener('touchcancel', endAll);
+}
+
+VIEW.addEventListener('wheel', function(e){
+  if (e.ctrlKey || e.metaKey){
+    e.preventDefault();
+    var bs = baseScale(), s0 = bs * zoom;
+    var nz = Math.max(1, Math.min(6, zoom * (e.deltaY < 0 ? 1.12 : 0.89)));
+    var s1 = bs * nz;
+    var cx = (e.clientX - tx) / s0, cy = (e.clientY - ty) / s0;
+    zoom = nz;
+    tx = e.clientX - cx * s1;
+    ty = e.clientY - cy * s1;
+    render(true);
+  } else if (Math.abs(e.deltaY) > Math.abs(e.deltaX)){
+    e.preventDefault();
+    if (e.deltaY > 0) setPage(page + 1); else setPage(page - 1);
+  }
+}, { passive: false });
+
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ setPage(page + 1); }
+  else if (e.key === 'ArrowRight'){ setPage(page - 1); }
+  else if (e.key === 'PageDown'){ setPage(page + 1); }
+  else if (e.key === 'PageUp'){ setPage(page - 1); }
+  else if (e.key === '+' || e.key === '='){ zoomBy(1.25); }
+  else if (e.key === '-'){ zoomBy(0.8); }
+  else if (e.key === 'Escape'){ closeSheet(); }
+});
+
+/* ---------- chrome ---------- */
+var hideTimer = 0;
+function showChrome(){
+  el('top').classList.remove('hide');
+  el('bot').classList.remove('hide');
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(hideChrome, 5000);
+}
+function hideChrome(){
+  el('top').classList.add('hide');
+  el('bot').classList.add('hide');
+  clearTimeout(hideTimer);
+}
+
+function zoomBy(f){
+  var v = vp();
+  var cx = (v.w/2 - tx) / scale(), cy = (v.h/2 - ty) / scale();
+  var nz = Math.max(1, Math.min(6, zoom * f));
+  var bs = baseScale();
+  zoom = nz;
+  tx = v.w/2 - cx * bs * zoom;
+  ty = v.h/2 - cy * bs * zoom;
+  render(true);
+  showChrome();
+}
+
+function zoomed(){ return mode === 'cover' || zoom > 1.05; }
+function updateZoomBtn(){
+  var b = el('bZoom');
+  if (!b) return;
+  b.textContent = zoomed() ? 'إرجاع' : 'تكبير';
+  b.classList.toggle('on', zoomed());
+  var v = vp(), fit = Math.min(v.w / natW, v.h / natH) || 1;
+  el('zoomVal').textContent = zoomed() ? ('×' + (Math.round(scale() / fit * 10) / 10)) : '١٠٠٪';
+}
+function toggleZoom(){
+  if (zoomed()){
+    mode = 'fit'; zoom = 1; tx = 0; ty = 0;
+    render(true);
+    toast('الصفحة كاملة');
+  } else {
+    var v = vp();
+    enlarge(v.w / 2, v.h / 2);
+    tx = -1e6; ty = 0; render(true);   /* start at the top right */
+    toast('اسحب للتحريك، واسحب تاني عند الحافة لتقليب الصفحة');
+  }
+  showChrome();
+}
+el('bZoom').onclick = toggleZoom;
+el('zoomVal').onclick = function(){ mode = 'fit'; zoom = 1; render(true); updateZoomBtn(); showChrome(); };
+el('bNight').onclick = function(){
+  night = !night;
+  document.body.classList.toggle('night', night);
+  el('bNight').classList.toggle('on', night);
+  el('bNight').textContent = night ? 'نهاري' : 'ليلي';
+  try{ localStorage.setItem('qnight', night ? '1' : '0'); }catch(e){}
+  var m = document.querySelector('meta[name=theme-color]');
+  if (m) m.setAttribute('content', night ? '#0b0d0e' : PAPER);
+  showChrome();
+};
+el('bMark').onclick = function(){
+  var i = marks.indexOf(page);
+  if (i >= 0){ marks.splice(i,1); toast('اتشالت العلامة'); }
+  else { marks.push(page); marks.sort(function(a,b){ return a-b; }); toast('اتحفظت علامة صفحة ' + ar(page)); }
+  try{ localStorage.setItem('qbm', JSON.stringify(marks)); }catch(e){}
+  el('bMark').textContent = marks.indexOf(page) >= 0 ? '★' : '☆';
+  if (sheetOpen) renderList();
+  showChrome();
+};
+
+/* ---------- sheet ---------- */
+var sheetOpen = false, curTab = 'sura';
+function openSheet(tab){
+  if (tab) curTab = tab;
+  sheetOpen = true;
+  el('sheet').classList.add('on');
+  document.querySelectorAll('.tab').forEach(function(t){ t.classList.toggle('on', t.getAttribute('data-t') === curTab); });
+  el('jumpRow').classList.toggle('on', curTab === 'page');
+  if (el('offRow')) el('offRow').style.display = (curTab === 'page' && IS_WEB) ? 'block' : 'none';
+  renderList();
+  hideChrome();
+}
+function closeSheet(){ sheetOpen = false; el('sheet').classList.remove('on'); }
+el('sheet').addEventListener('click', function(e){ if (e.target === el('sheet')) closeSheet(); });
+document.querySelectorAll('.tab').forEach(function(t){
+  t.onclick = function(){
+    curTab = t.getAttribute('data-t');
+    document.querySelectorAll('.tab').forEach(function(x){ x.classList.toggle('on', x === t); });
+    el('jumpRow').classList.toggle('on', curTab === 'page');
+    if (el('offRow')) el('offRow').style.display = (curTab === 'page' && IS_WEB) ? 'block' : 'none';
+    renderList();
+    if (curTab === 'page') setTimeout(function(){ el('pinp').focus(); }, 80);
+  };
+});
+el('pgo').onclick = function(){
+  var v = parseInt(el('pinp').value, 10);
+  if (v >= 1 && v <= NP){ closeSheet(); setPage(v); showChrome(); }
+  else toast('اكتب رقم من ١ إلى ٦٠٤');
+};
+el('pinp').addEventListener('keydown', function(e){ if (e.key === 'Enter') el('pgo').click(); });
+
+function norm(t){ return t.replace(/[\u064B-\u0652\u0670]/g,'').replace(/[أإآٱ]/g,'ا'); }
+function filterList(){
+  var q = curTab === 'sura' ? norm(el('q').value.trim()) : '';
+  el('q').classList.toggle('on', curTab === 'sura');
+  el('list').querySelectorAll('.it').forEach(function(d){ d.style.display = norm(d.textContent).indexOf(q) >= 0 ? '' : 'none'; });
+}
+el('q').addEventListener('input', filterList);
+function renderList(){
+  var L = el('list');
+  var frag = document.createDocumentFragment();
+  if (curTab === 'sura'){
+    IDX.surahs.forEach(function(s){
+      var d = document.createElement('div');
+      d.className = 'it' + (s.page === page ? ' cur' : '');
+      d.innerHTML = '<span class="n">' + ar(s.n) + '. سورة ' + s.name + '</span><span class="p">صفحة ' + ar(s.page) + '</span>';
+      d.onclick = function(){ closeSheet(); setPage(s.page); showChrome(); };
+      frag.appendChild(d);
+    });
+  } else if (curTab === 'juz'){
+    IDX.juz.forEach(function(p, i){
+      var d = document.createElement('div');
+      d.className = 'it' + (juzOf(page) === i+1 ? ' cur' : '');
+      d.innerHTML = '<span class="n">الجزء ' + ar(i+1) + '</span><span class="p">صفحة ' + ar(p) + '</span>';
+      d.onclick = function(){ closeSheet(); setPage(p); showChrome(); };
+      frag.appendChild(d);
+    });
+  } else if (curTab === 'page'){
+    var info = document.createElement('div');
+    info.className = 'empty';
+    info.textContent = 'انت الآن في صفحة ' + ar(page) + ' · الجزء ' + ar(juzOf(page)) + ' · سورة ' + suraOf(page).name;
+    frag.appendChild(info);
+  } else {
+    if (!marks.length){
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = 'مفيش علامات لسه. افتح أي صفحة واضغط ☆ فوق عشان تحفظها.';
+      frag.appendChild(e);
+    } else {
+      marks.forEach(function(p){
+        var d = document.createElement('div');
+        d.className = 'it' + (p === page ? ' cur' : '');
+        var left = document.createElement('span');
+        left.className = 'n';
+        left.textContent = 'صفحة ' + ar(p) + ' · ' + suraOf(p).name;
+        var del = document.createElement('span');
+        del.className = 'del';
+        del.textContent = '✕';
+        del.setAttribute('aria-label', 'حذف العلامة');
+        del.onclick = function(ev){
+          ev.stopPropagation();
+          var i = marks.indexOf(p);
+          if (i >= 0) marks.splice(i,1);
+          try{ localStorage.setItem('qbm', JSON.stringify(marks)); }catch(e){}
+          if (p === page) el('bMark').textContent = '☆';
+          renderList();
+          toast('اتشالت العلامة');
+        };
+        d.appendChild(left);
+        d.appendChild(del);
+        d.onclick = function(){ closeSheet(); setPage(p); showChrome(); };
+        frag.appendChild(d);
+      });
+    }
+  }
+  L.innerHTML = '';
+  L.appendChild(frag);
+  filterList();
+  if (curTab === 'sura' || curTab === 'juz'){
+    var cur = L.querySelector('.it.cur');
+    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'center' });
+  }
+}
+
+/* ---------- boot ---------- */
+el('bIndex').onclick = function(){ el('q').value = ''; openSheet('sura'); };
+el('bBm').onclick = function(){ openSheet('bm'); };
+el('rng').oninput = function(){ clearTimeout(hideTimer); el('mPage').textContent = 'صفحة ' + ar(+this.value); };
+el('rng').onchange = function(){ setPage(+this.value); showChrome(); };
+el('bMark').textContent = marks.indexOf(page) >= 0 ? '★' : '☆';
+document.body.classList.toggle('night', night);
+if (TINT) document.body.classList.add('tint');
+el('bNight').classList.toggle('on', night);
+el('bNight').textContent = night ? 'نهاري' : 'ليلي';
+
+var rs = 0;
+window.addEventListener('resize', function(){
+  clearTimeout(rs);
+  rs = setTimeout(function(){ render(true); }, 120);
+});
+window.addEventListener('orientationchange', function(){ setTimeout(function(){ render(true); }, 320); });
+
+setPage(page);
+if (qp.tools === '1') showChrome(); else hideChrome();
+if (qp.sheet === '1') openSheet(qp.sheetTab || 'sura');
+if (qp.zoom) { setTimeout(function(){ zoom = parseFloat(qp.zoom) || 1; render(true); }, 260); }
+
+/* offline copy for the web build only (the app already ships every page) */
+if (IS_WEB && el('bOff')){
+  el('bOff').onclick = function(){
+    var CACHE = self.QURAN_CACHE;
+    if (!('caches' in window) || !CACHE){ toast('المتصفح مش بيدعم التخزين'); return; }
+    if (!window.confirm('تحميل المصحف كله على الجهاز؟ الحجم حوالي ١٥٠ ميجا والتحميل بياخد وقت على النت الضعيف.')) return;
+    var btn = el('bOff'), done = 0, i = 1, failed = 0;
+    btn.disabled = true;
+    btn.textContent = 'بينزل… ' + ar(0) + '/' + ar(NP);
+    caches.open(CACHE).then(function(c){
+      (function step(){
+        if (i > NP){
+          if (failed){
+            btn.textContent = 'خلص، فيه ' + ar(failed) + ' صفحة ما نزلتش — دوس تاني';
+            toast('فيه ' + ar(failed) + ' صفحة ناقصة، جرّب تاني');
+          } else {
+            btn.textContent = 'تم التحميل ✓';
+            toast('المصحف كله على الجهاز');
+          }
+          btn.disabled = false;
+          return;
+        }
+        var u = src(i);
+        c.match(u).then(function(hit){
+          if (hit) return null;
+          return c.add(new Request(u)).catch(function(){ failed++; });
+        }).then(function(){
+          done++; i++;
+          if (done % 8 === 0) btn.textContent = 'بينزل… ' + ar(done) + '/' + ar(NP);
+          step();
+        });
+      })();
+    }).catch(function(){ btn.textContent = 'تعذر التحميل'; btn.disabled = false; });
+  };
+}
+if (IS_WEB && 'serviceWorker' in navigator){
+  try{ navigator.serviceWorker.register('sw.js').catch(function(){}); }catch(e){}
+}
+})();
+</script>
+</body>
+</html>
