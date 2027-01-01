@@ -757,8 +757,8 @@ function paintText(p){
   TX.style.width = W + 'px';
   TX.style.height = H + 'px';
   TX.innerHTML = '';
-  var rows = pg.l.length, rh = H / Math.max(rows, 15);
-  TX.style.paddingTop = ((H - rows * rh) / 2).toFixed(2) + 'px';
+  var rows = pg.l.length, rh = H / rows;
+  TX.style.paddingTop = '0px';
   var meas = [];
   pg.l.forEach(function(L){
     var row = document.createElement('div');
