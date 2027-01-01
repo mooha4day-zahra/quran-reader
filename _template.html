@@ -253,6 +253,7 @@ var ZOOM_MAX = 6;              /* pinch can go past the screen width: that is a 
 var tx = 0, ty = 0;
 var natW = 1135, natH = 1645;
 var night = false;
+var fill = false;              /* 'fill screen' zoom mode: the printed page is stretched to 100vw x 100dvh */
 var marks = [];
 var ready = false;
 var toStart = false;
@@ -311,9 +312,18 @@ var raf = 0;
 function render(now){
   if (now !== true && raf) return;
   if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  var isTxt = (qmode === 'text');
+  if (fill && !isTxt){
+    /* fill-screen zoom: the printed page fills the whole screen, both edges visible,
+       no cropping and nothing to scroll. It stretches a little vertically on purpose. */
+    var v = vp();
+    var sx = v.w / CB.w, sy = v.h / CB.h;
+    IMG.style.transform = 'translate3d(' + (-CB.x * sx).toFixed(2) + 'px,' + (-CB.y * sy).toFixed(2) + 'px,0) scale(' + sx.toFixed(4) + ',' + sy.toFixed(4) + ')';
+    updateZoomBtn();
+    return;
+  }
   clamp();
   var s = scale();
-  var isTxt = (qmode === 'text');
   var lay = isTxt ? TX : IMG;
   var ox = isTxt ? 0 : CB.x, oy = isTxt ? 0 : CB.y;   /* the text layer starts at the content box */
   lay.style.transform = 'translate3d(' + (tx - ox * s).toFixed(2) + 'px,' + (ty - oy * s).toFixed(2) + 'px,0) scale(' + s.toFixed(4) + ')';
@@ -326,7 +336,7 @@ function setPage(p, keepZoom){
   if (p < 1) { toast('أول المصحف'); return; }
   if (p > NP) { toast('آخر المصحف'); return; }
   page = p;
-  if (!keepZoom){ zoom = 1; }
+  if (!keepZoom){ zoom = 1; fill = false; }
   setCB(page);
   /* a new page opens at the start of the first line: top right */
   toStart = !!keepZoom;
@@ -381,6 +391,7 @@ function onDown(e){
   if (np === 1){
     g = { kind: 'pan', x0: e.clientX, y0: e.clientY, tx0: tx, ty0: ty, t0: Date.now(), moved: 0, ax: e.clientX, ay: e.clientY };
   } else if (np === 2){
+    if (fill){ fill = false; zoom = 1; tx = 0; ty = 0; render(true); }
     var a = ptList();
     g = {
       kind: 'pinch',
@@ -479,8 +490,8 @@ function handleTap(x, y){
 }
 
 function toggleZoomAt(x, y){
-  if (zoomed()){
-    zoom = 1; render(true);
+  if (fill || zoomed()){
+    fill = false; zoom = 1; render(true);
   } else {
     enlarge(x, y);
   }
@@ -526,6 +537,7 @@ VIEW.addEventListener('wheel', function(e){
   if (e.ctrlKey || e.metaKey){
     e.preventDefault();
     var bs = baseScale(), s0 = bs * zoom;
+    if (fill){ fill = false; zoom = 1; render(true); }
     var nz = Math.max(1, Math.min(ZOOM_MAX, zoom * (e.deltaY < 0 ? 1.12 : 0.89)));
     var s1 = bs * nz;
     var cx = (e.clientX - tx) / s0, cy = (e.clientY - ty) / s0;
@@ -579,19 +591,20 @@ function zoomed(){ return zoom > 1.02; }
 function updateZoomBtn(){
   var b = el('bZoom');
   if (!b) return;
-  b.textContent = zoomed() ? 'إرجاع' : 'تكبير';
-  b.classList.toggle('on', zoomed());
-  el('zoomVal').textContent = zoomed() ? ('×' + (Math.round(zoom * 10) / 10)) : '١٠٠٪';
+  b.textContent = (fill || zoomed()) ? 'إرجاع' : 'تكبير';
+  b.classList.toggle('on', fill || zoomed());
+  el('zoomVal').textContent = fill ? 'ملء' : (zoomed() ? ('×' + (Math.round(zoom * 10) / 10)) : '١٠٠٪');
 }
 function toggleZoom(){
-  if (zoomed()){
+  if (fill){
+    fill = false; zoom = 1; render(true);
+    toast('المقاس الطبيعي');
+  } else if (zoomed()){
     zoom = 1; render(true);
     toast('الصفحة كاملة — تملأ العرض');
   } else {
-    var v = vp();
-    enlarge(v.w / 2, v.h / 2);
-    tx = -1e6; ty = 0; render(true);   /* start at the top right */
-    toast('اسحب للتحريك، ودبل تاب للرجوع للمقاس الكامل');
+    fill = true; zoom = 1; render(true);
+    toast('ملء الشاشة — دبل تاب أو «إرجاع» للمقاس الطبيعي');
   }
   showChrome();
 }
