@@ -743,6 +743,12 @@ var txtReady = null, faces = {}, qmode = 'img';
 qmode = 'img';
 try{ localStorage.removeItem('qmode'); }catch(e){}
 
+/* Text mode is offered on the published web only. Inside the Android app the page is
+   not served from the live site, and there the font pages froze the device, so the
+   button is not shown at all: the app is page images only. ?text=1 overrides it for
+   a test build. */
+var WEB_TEXT = /(^|\.)mooha4day-zahra\.github\.io$/.test(location.hostname) || /[?&]text=1/.test(location.search);
+
 function pad3(n){ return ('00' + n).slice(-3); }
 
 function loadTextData(){
@@ -894,7 +900,11 @@ function setMode(m){
 }
 
 /* ---------- boot ---------- */
-el('bMode').onclick = function(){ setMode(qmode === 'text' ? 'img' : 'text'); showChrome(); };
+if (WEB_TEXT){
+  el('bMode').onclick = function(){ setMode(qmode === 'text' ? 'img' : 'text'); showChrome(); };
+} else {
+  el('bMode').style.display = 'none';
+}
 el('bIndex').onclick = function(){ el('q').value = ''; openSheet('sura'); };
 el('bBm').onclick = function(){ openSheet('bm'); };
 el('rng').oninput = function(){ clearTimeout(hideTimer); el('mPage').textContent = 'صفحة ' + ar(+this.value); };
