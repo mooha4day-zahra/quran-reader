@@ -269,6 +269,13 @@ function vp(){ return { w: VIEW.clientWidth, h: VIEW.clientHeight }; }
 /* the printed page inside the scan, in the image's own pixels */
 var CB = { x: 0, y: 0, w: 1135, h: 1645 };
 function setCB(p){
+  if (qmode === 'text'){
+    /* text mode fills the whole screen: the page box takes the screen's shape */
+    var v = vp();
+    var w = 1000, h = (v.w && v.h) ? (w * v.h / v.w) : 1480;
+    CB = { x: 0, y: 0, w: w, h: h };
+    return;
+  }
   var b = BB[p - 1];
   CB = b ? { x: b[0], y: b[1], w: b[2], h: b[3] } : { x: 0, y: 0, w: natW, h: natH };
 }
@@ -808,6 +815,7 @@ function setMode(m, save){
   var b = el('bMode');
   if (b) b.textContent = (qmode === 'text') ? 'صور' : 'خط';
   if (save !== false){ try{ localStorage.setItem('qmode', qmode); }catch(e){} }
+  setCB(page);
   if (qmode === 'text'){ renderTextPage(page); }
   else { IMG.src = src(page); render(true); }
 }
@@ -827,7 +835,7 @@ el('bNight').textContent = night ? 'نهاري' : 'ليلي';
 var rs = 0;
 window.addEventListener('resize', function(){
   clearTimeout(rs);
-  rs = setTimeout(function(){ render(true); }, 120);
+  rs = setTimeout(function(){ if (qmode === 'text'){ setCB(page); paintText(page); } render(true); }, 120);
 });
 window.addEventListener('orientationchange', function(){ setTimeout(function(){ render(true); }, 320); });
 
