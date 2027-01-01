@@ -88,6 +88,18 @@ body.night #pg{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.96)
 #zoomBox .btn{min-width:40px;padding:9px 6px}
 #zoomVal{font-size:12.5px;color:var(--dim);min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
 
+
+/* ===== text mode ===== */
+#tx{position:absolute;top:0;left:0;transform-origin:0 0;display:none;
+  background:transparent;direction:rtl;color:var(--ink);will-change:transform}
+body.mode-text #pg{display:none}
+body.mode-text #tx{display:block}
+#tx .ln{display:block;white-space:nowrap;text-align:right;line-height:1;overflow:visible}
+#tx .ln span{display:inline-block;white-space:nowrap}
+#tx .ln.h{display:flex;align-items:center;justify-content:center;
+  font-family:"Noto Naskh Arabic","Amiri",serif;color:var(--accent);font-weight:600}
+body.night #tx .ln.h{color:#7fc6a6}
+
 /* ===== sheet ===== */
 #sheet{position:fixed;inset:0;z-index:20;background:rgba(20,18,14,.45);display:none}
 #sheet.on{display:block}
@@ -135,7 +147,7 @@ body.night{--accent:#2f7a5f;--chrome:#14211d}
 #top .btn{background:transparent;color:#fff;border-color:var(--gold)}
 #bot.chrome{background:var(--chrome);border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18)}
 #rng{width:100%;accent-color:var(--accent);margin-bottom:8px;height:28px;touch-action:auto}
-#bot .nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#bot .nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 #bot .nav .btn{font-size:14px;padding:12px 4px;border-radius:16px}
 #zoomVal{display:none}
 #q{display:none;margin:4px 10px 8px;padding:12px 14px;border-radius:14px;border:1px solid var(--gold);background:var(--btn);color:var(--ink);font:16px inherit}
@@ -147,6 +159,7 @@ body.night{--accent:#2f7a5f;--chrome:#14211d}
 </head>
 <body>
 <div id="viewer"><img id="pg" alt="صفحة المصحف" draggable="false"></div>
+<div id="tx"></div>
 <div id="spin"></div>
 
 <header class="chrome hide" id="top">
@@ -160,6 +173,7 @@ body.night{--accent:#2f7a5f;--chrome:#14211d}
 <footer class="chrome hide" id="bot">
   <input type="range" id="rng" min="1" max="604" aria-label="رقم الصفحة">
   <div class="nav">
+    <button class="btn" id="bMode">خط</button>
     <button class="btn" id="bIndex">الفهرس</button>
     <button class="btn" id="bBm">علاماتي</button>
     <button class="btn" id="bZoom">تكبير</button>
@@ -204,7 +218,7 @@ var BB = [[12,0,997,1736],[126,0,997,1736],[88,82,960,1480],[88,82,960,1480],[88
 var IS_WEB = (location.protocol === 'http:' || location.protocol === 'https:');
 
 var el = function(id){ return document.getElementById(id); };
-var VIEW = el('viewer'), IMG = el('pg'), SPIN = el('spin');
+var VIEW = el('viewer'), IMG = el('pg'), TX = el('tx'), SPIN = el('spin');
 
 function src(p){ return 'pages/' + ('00' + p).slice(-3) + '.webp'; }
 function suraOf(p){
@@ -280,7 +294,10 @@ function render(now){
   if (raf) { cancelAnimationFrame(raf); raf = 0; }
   clamp();
   var s = scale();
-  IMG.style.transform = 'translate3d(' + (tx - CB.x * s).toFixed(2) + 'px,' + (ty - CB.y * s).toFixed(2) + 'px,0) scale(' + s.toFixed(4) + ')';
+  var isTxt = (qmode === 'text');
+  var lay = isTxt ? TX : IMG;
+  var ox = isTxt ? 0 : CB.x, oy = isTxt ? 0 : CB.y;   /* the text layer starts at the content box */
+  lay.style.transform = 'translate3d(' + (tx - ox * s).toFixed(2) + 'px,' + (ty - oy * s).toFixed(2) + 'px,0) scale(' + s.toFixed(4) + ')';
   updateZoomBtn();
 }
 function renderSoon(){ if (raf) return; raf = requestAnimationFrame(function(){ raf = 0; render(); }); }
@@ -295,8 +312,8 @@ function setPage(p, keepZoom){
   /* a new page opens at the start of the first line: top right */
   toStart = !!keepZoom;
   if (toStart){ tx = -1e6; ty = 0; }
-  SPIN.classList.add('on');
-  IMG.src = src(page);
+  if (qmode === 'text'){ renderTextPage(page); }
+  else { SPIN.classList.add('on'); IMG.src = src(page); }
   var s = suraOf(page);
   el('mSura').textContent = 'سورة ' + s.name;
   el('mJuz').textContent = 'الجزء ' + ar(juzOf(page));
@@ -304,7 +321,7 @@ function setPage(p, keepZoom){
   el('rng').value = page;
   el('bMark').textContent = marks.indexOf(page) >= 0 ? '★' : '☆';
   try{ localStorage.setItem('qpg', String(page)); }catch(e){}
-  preload(page + 1); preload(page - 1);
+  if (qmode !== 'text'){ preload(page + 1); preload(page - 1); }
   render();
   if (sheetOpen) renderList();
 }
@@ -686,7 +703,117 @@ function renderList(){
   }
 }
 
+
+/* ---------- text mode (font pages) ---------- */
+var txtReady = null, faces = {}, qmode = 'img';
+
+try{ qmode = localStorage.getItem('qmode') === 'text' ? 'text' : 'img'; }catch(e){}
+
+function pad3(n){ return ('00' + n).slice(-3); }
+
+function loadTextData(){
+  if (window.QTEXT) return Promise.resolve(window.QTEXT);
+  if (txtReady) return txtReady;
+  txtReady = new Promise(function(res, rej){
+    var s = document.createElement('script');
+    s.src = 'text/pages.js';
+    s.onload = function(){ window.QTEXT ? res(window.QTEXT) : rej(new Error('empty')); };
+    s.onerror = function(){ txtReady = null; rej(new Error('data')); };
+    document.head.appendChild(s);
+  });
+  return txtReady;
+}
+
+/* one @font-face per mushaf page, loaded only when that page is read */
+function faceFor(name, file){
+  if (faces[name]) return faces[name];
+  var st = document.createElement('style');
+  st.textContent = "@font-face{font-family:'" + name + "';src:url('fonts/" + file + "') format('woff2');font-display:block}";
+  document.head.appendChild(st);
+  faces[name] = document.fonts.load('100px ' + name).then(function(){ return true; }).catch(function(){ return false; });
+  return faces[name];
+}
+
+function needFonts(p){
+  var jobs = [faceFor('qpc' + p, 'p' + pad3(p) + '.woff2')];
+  if (!faces.qpcb) jobs.push(faceFor('qpcb', 'QPC2BSML.ttf'));
+  return Promise.all(jobs);
+}
+
+/* build one text page inside #tx at the page's design size (CB) */
+function paintText(p){
+  var data = window.QTEXT;
+  if (!data) return;
+  var pg = data[p-1];
+  if (!pg) return;
+  var W = CB.w, H = CB.h;
+  TX.style.width = W + 'px';
+  TX.style.height = H + 'px';
+  TX.innerHTML = '';
+  var rows = pg.l.length, rh = H / Math.max(rows, 15);
+  TX.style.paddingTop = ((H - rows * rh) / 2).toFixed(2) + 'px';
+  var meas = [];
+  pg.l.forEach(function(L){
+    var row = document.createElement('div');
+    row.className = 'ln ' + (L.t === 'h' ? 'h' : L.t);
+    row.style.height = rh.toFixed(2) + 'px';
+    row.style.lineHeight = rh.toFixed(2) + 'px';
+    if (L.t === 'h'){
+      row.textContent = L.s || '';
+      row.style.fontSize = (rh * 0.40).toFixed(1) + 'px';
+    } else {
+      var sp = document.createElement('span');
+      sp.textContent = L.g || '';
+      sp.style.fontFamily = (L.t === 'b') ? 'qpcb' : ('qpc' + p);
+      row.appendChild(sp);
+      meas.push({ el: sp });
+    }
+    TX.appendChild(row);
+  });
+  if (!meas.length) return;
+  meas.forEach(function(o){ o.el.style.fontSize = '100px'; o.el.style.wordSpacing = '0px'; });
+  var maxw = 0;
+  meas.forEach(function(o){ maxw = Math.max(maxw, o.el.offsetWidth); });
+  if (!maxw) return;
+  var F = W / (maxw / 100) * 0.995;
+  meas.forEach(function(o){
+    o.el.style.fontSize = F.toFixed(2) + 'px';
+    var w = o.el.offsetWidth;
+    var row = o.el.parentNode;
+    /* short lines (the last line of a page, the short surahs) stay centred, not stretched */
+    if (w < W * 0.62){ row.style.textAlign = 'center'; return; }
+    var gaps = (o.el.textContent.split(' ').length - 1);
+    if (gaps < 1) return;
+    var extra = (W - w) / gaps;
+    if (extra > -F * 0.25 && extra < F * 1.4) o.el.style.wordSpacing = extra.toFixed(2) + 'px';
+    else row.style.textAlign = 'center';
+  });
+}
+
+function renderTextPage(p){
+  SPIN.classList.add('on');
+  return loadTextData().then(function(){ return needFonts(p); }).then(function(){
+    SPIN.classList.remove('on');
+    paintText(p);
+    render(true);
+  }).catch(function(){
+    SPIN.classList.remove('on');
+    toast('تعذر تحميل وضع الخط');
+  });
+}
+
+function setMode(m, save){
+  qmode = (m === 'text') ? 'text' : 'img';
+  document.body.classList.toggle('mode-text', qmode === 'text');
+  var b = el('bMode');
+  if (b) b.textContent = (qmode === 'text') ? 'صور' : 'خط';
+  if (save !== false){ try{ localStorage.setItem('qmode', qmode); }catch(e){} }
+  if (qmode === 'text'){ renderTextPage(page); }
+  else { IMG.src = src(page); render(true); }
+}
+
 /* ---------- boot ---------- */
+el('bMode').onclick = function(){ setMode(qmode === 'text' ? 'img' : 'text'); showChrome(); };
 el('bIndex').onclick = function(){ el('q').value = ''; openSheet('sura'); };
 el('bBm').onclick = function(){ openSheet('bm'); };
 el('rng').oninput = function(){ clearTimeout(hideTimer); el('mPage').textContent = 'صفحة ' + ar(+this.value); };
@@ -704,6 +831,8 @@ window.addEventListener('resize', function(){
 });
 window.addEventListener('orientationchange', function(){ setTimeout(function(){ render(true); }, 320); });
 
+document.body.classList.toggle('mode-text', qmode === 'text');
+el('bMode').textContent = (qmode === 'text') ? 'صور' : 'خط';
 setPage(page);
 if (qp.tools === '1') showChrome(); else hideChrome();
 if (qp.sheet === '1') openSheet(qp.sheetTab || 'sura');

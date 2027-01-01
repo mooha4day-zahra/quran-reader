@@ -53,6 +53,17 @@ self.addEventListener('fetch', function(e){
         });
       });
     }));
+  } else if (u.pathname.indexOf('/fonts/') >= 0 || u.pathname.indexOf('/text/') >= 0){
+    /* page fonts and the text layout data: cache first, fill on demand */
+    e.respondWith(caches.open(CACHE).then(function(c){
+      return c.match(e.request).then(function(r){
+        if (r) return r;
+        return fetch(e.request).then(function(res){
+          if (res && res.ok) c.put(e.request, res.clone());
+          return res;
+        });
+      });
+    }));
   } else if (e.request.mode === 'navigate'){
     e.respondWith(fetch(e.request).then(function(res){
       const copy = res.clone();
