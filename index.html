@@ -341,7 +341,7 @@ function setPage(p, keepZoom){
   /* a new page opens at the start of the first line: top right */
   toStart = !!keepZoom;
   if (toStart){ tx = -1e6; ty = 0; }
-  if (qmode === 'text'){ renderTextPage(page); }
+  if (qmode === 'text'){ renderTextPage(page).then(function(){ SPIN.classList.remove('on'); }).catch(function(){ toImg('تعذر تحميل الصفحة في وضع الخط'); }); }
   else { SPIN.classList.add('on'); IMG.src = src(page); }
   var s = suraOf(page);
   el('mSura').textContent = 'سورة ' + s.name;
@@ -738,7 +738,10 @@ function renderList(){
 /* ---------- text mode (font pages) ---------- */
 var txtReady = null, faces = {}, qmode = 'img';
 
-try{ qmode = localStorage.getItem('qmode') === 'text' ? 'text' : 'img'; }catch(e){}
+/* the app always opens in image mode. Text mode is a per-session choice and is
+   never restored: on a weak phone a restored text mode could hang the first paint. */
+qmode = 'img';
+try{ localStorage.removeItem('qmode'); }catch(e){}
 
 function pad3(n){ return ('00' + n).slice(-3); }
 
@@ -759,9 +762,12 @@ function loadTextData(){
 function faceFor(name, file){
   if (faces[name]) return faces[name];
   var st = document.createElement('style');
-  st.textContent = "@font-face{font-family:'" + name + "';src:url('fonts/" + file + "') format('woff2');font-display:block}";
+  st.textContent = "@font-face{font-family:'" + name + "';src:url('fonts/" + file + "') format('woff2');font-display:swap}";
   document.head.appendChild(st);
-  faces[name] = document.fonts.load('100px ' + name).then(function(){ return true; }).catch(function(){ return false; });
+  faces[name] = Promise.race([
+    document.fonts.load('100px ' + name).then(function(){ return true; }).catch(function(){ return false; }),
+    new Promise(function(r){ setTimeout(function(){ r(false); }, 3500); })
+  ]);
   return faces[name];
 }
 
@@ -824,26 +830,67 @@ function paintText(p){
 }
 
 function renderTextPage(p){
-  SPIN.classList.add('on');
   return loadTextData().then(function(){ return needFonts(p); }).then(function(){
-    SPIN.classList.remove('on');
     paintText(p);
     render(true);
-  }).catch(function(){
-    SPIN.classList.remove('on');
-    toast('تعذر تحميل وضع الخط');
+    return true;
   });
 }
 
-function setMode(m, save){
-  qmode = (m === 'text') ? 'text' : 'img';
-  document.body.classList.toggle('mode-text', qmode === 'text');
-  var b = el('bMode');
-  if (b) b.textContent = (qmode === 'text') ? 'صور' : 'خط';
-  if (save !== false){ try{ localStorage.setItem('qmode', qmode); }catch(e){} }
+var textBusy = false, textWatch = 0;
+
+/* back to image mode, always safe */
+function toImg(msg){
+  qmode = 'img';
+  document.body.classList.remove('mode-text');
+  el('bMode').textContent = 'خط';
+  SPIN.classList.remove('on');
+  TX.innerHTML = '';
   setCB(page);
-  if (qmode === 'text'){ renderTextPage(page); }
-  else { IMG.src = src(page); render(true); }
+  IMG.src = src(page);
+  render(true);
+  if (msg) toast(msg);
+}
+
+/* switch to text mode: one page font only, a spinner first, and a 4s watchdog
+   that puts the app back on the page images instead of leaving it stuck */
+function setMode(m){
+  if (m !== 'text'){
+    clearTimeout(textWatch);
+    textBusy = false;
+    toImg('');
+    return;
+  }
+  if (qmode === 'text' || textBusy) return;
+  textBusy = true;
+  qmode = 'text';
+  document.body.classList.add('mode-text');
+  el('bMode').textContent = 'صور';
+  SPIN.classList.add('on');
+  setCB(page);
+  var warned = false;
+  try{ warned = sessionStorage.getItem('qtw') === '1'; }catch(e){}
+  if (!warned){ toast('وضع الخط: بنحمّل خط الصفحة — ممكن ياخد ثانية'); try{ sessionStorage.setItem('qtw','1'); }catch(e){} }
+  /* let the spinner paint before any heavy work */
+  var done = false;
+  function fail(msg){
+    if (done) return;
+    done = true; textBusy = false; clearTimeout(textWatch);
+    toImg(msg);
+  }
+  textWatch = setTimeout(function(){ fail('وضع الخط بطيء على الجهاز ده — رجعنا للصور'); }, 4000);
+  requestAnimationFrame(function(){
+    setTimeout(function(){
+      renderTextPage(page).then(function(){
+        if (done) return;
+        done = true; textBusy = false; clearTimeout(textWatch);
+        SPIN.classList.remove('on');
+        /* free the page image while the text is on screen */
+        try{ preloaded = {}; }catch(e){}
+        IMG.removeAttribute('src');
+      }).catch(function(){ fail('تعذر تحميل وضع الخط'); });
+    }, 30);
+  });
 }
 
 /* ---------- boot ---------- */
